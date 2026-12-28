@@ -145,7 +145,7 @@ def inline(node, base):
             out.append(f" {' '.join(text_of(kid).split())};")
         elif tag == "img":
             if kid.attrs.get("alt") and kid.attrs.get("src"):
-                out.append(f"![{kid.attrs['alt']}]({urljoin(base, kid.attrs['src'])})")
+                out.append(f"![{label(kid.attrs['alt']).replace('<', chr(92) + '<')}]({urljoin(base, kid.attrs['src'])})")
         elif tag in ("code", "kbd", "samp"):
             code = text_of(kid).strip()
             fence = "``" if "`" in code else "`"
@@ -276,7 +276,7 @@ def meta(tree, url):
                   for n in walk(tree) if n.tag == "title"), "")
     desc = next((n.attrs.get("content") or "" for n in walk(tree)
                  if n.tag == "meta" and n.attrs.get("name") == "description"), "")
-    return title or url or "Home", " ".join(desc.split())
+    return (title or url or "Home").replace("<", "\\<"), " ".join(desc.split()).replace("<", "\\<")
 
 
 def label(text):
@@ -292,6 +292,8 @@ def build(site, base, title, summary, excludes, authored=()):
     sections = {}
     found = list(pages(site, excludes))
     tops = {url.split("/")[0] for _, _, url, _ in found if "/" in url.rstrip("/")}
+    for path in stale_markdown(site, base, {md_rel for _, md_rel, _, _ in found}):
+        path.unlink()
     llms = site / "llms.txt"
     # A hand-written llms.txt is kept; the generated list is appended below it.
     head = llms.read_text(encoding="utf-8").split(BEGIN)[0].rstrip() if llms.exists() else ""
@@ -339,16 +341,15 @@ def visible_words(tree):
 
 
 LINK_ITEM = re.compile(r"^\s*[-*] \[(?:[^\[\]]|\[[^\]]*\])*\]\(([^)\s]+)\)")
-HTML_TAG = re.compile(r"(?<!\\)<(!doctype|/?(html|head|body|div|p|span|table|tbody|thead|tr|td|th|"
-                      r"ul|ol|li|a|img|h[1-6]|section|article|main|header|footer|nav|script|"
-                      r"style|br|pre|code|button|form|input|aside|dl|dt|dd|figure|figcaption|details|summary|"
-                      r"blockquote|iframe|video|audio|picture|svg|textarea|select|option|label)(?=[\s/>]))", re.I)
+# Any tag, comment or doctype. Autolinks (<https://...>) and escaped \\< do not match.
+HTML_TAG = re.compile(r"(?<!\\)<(!--|!doctype\b|/?[a-z][a-z0-9-]*(?=[\s/>]))", re.I)
 
 
 def prose(markdown):
     """Markdown with fenced and inline code removed."""
-    text = re.sub(r"^[ \t>]*(```+|~~~+).*?^[ \t>]*\1[ \t]*$", "", markdown, flags=re.M | re.S)
-    return re.sub(r"(`+)(?:(?!\1).)+?\1", "", text, flags=re.S)
+    text = re.sub(r"^[ \t>]*(?:(?:[-*]|\d+\.)[ \t]+)?(```+|~~~+).*?^[ \t>]*\1[ \t]*$", "",
+                  markdown, flags=re.M | re.S)
+    return re.sub(r"(?<!`)(`+)(?!`)(?:(?!\n\s*\n).)+?(?<!`)\1(?!`)", "", text, flags=re.S)
 
 
 def parse_llms(text):
@@ -368,9 +369,17 @@ def parse_llms(text):
         if line.startswith("## "):
             current = line[3:]
             sections.setdefault(current, 0)
-        elif current is not None and (match := LINK_ITEM.match(line)):
-            sections[current] += 1
-            links.add(match[1])
+        elif current is not None:
+            if line.strip() == BEGIN:
+                continue
+            if match := LINK_ITEM.match(line):
+                sections[current] += 1
+                links.add(match[1])
+            else:
+                errors.append(f"llms.txt: section '{current}' has a line that is not a link "
+                              f"item: {line.strip()[:60]}")
+    if HTML_TAG.search(prose(text).replace(BEGIN, "")):
+        errors.append("llms.txt: contains HTML")
     if not sections:
         errors.append("llms.txt: no H2 section")
     errors += [f"llms.txt: section '{name}' has no link list" for name, n in sections.items() if not n]
@@ -385,6 +394,20 @@ def resolves(site, base, url, external, redirects):
         return True
     options = [rel, f"{rel.rstrip('/')}/index.html".lstrip("/"), f"{rel.rstrip('/')}.html"]
     return any((site / c).is_file() for c in options)
+
+
+def targets(markdown):
+    """Link, image and autolink destinations outside code."""
+    text = prose(markdown)
+    return set(re.findall(r"\]\(([^)\s]+)\)", text)) | set(re.findall(r"<(https?://[^>\s]+)>", text))
+
+
+def stale_markdown(site, base, current):
+    """Generated Markdown (it ends in a Source line) whose page no longer exists."""
+    mark = re.compile(r"\nSource: " + re.escape(base) + r"\S*\s*\Z")
+    return [p for p in sorted(site.rglob("*.md"))
+            if p.relative_to(site).as_posix() not in current
+            and mark.search(p.read_text(encoding="utf-8", errors="replace"))]
 
 
 def check(site, base, excludes, authored=(), external=()):
@@ -405,7 +428,7 @@ def check(site, base, excludes, authored=(), external=()):
         return (parts.scheme in ("http", "https") and parts.netloc == host
                 and not resolves(site, base, url, external, redirects))
 
-    every = set(re.findall(r"\]\(([^)\s]+)\)", prose(text)))
+    every = targets(text)
     errors += [f"llms.txt: broken link {link}" for link in sorted(every) if broken(link, base)]
     local = {unquote(urlsplit(urljoin(base, link)).path).removeprefix(urlsplit(base).path).lstrip("/")
              for link in links if urlsplit(urljoin(base, link)).netloc == host}
@@ -424,19 +447,21 @@ def check(site, base, excludes, authored=(), external=()):
         # A page that consists of headings only is not empty.
         if not body.strip() or (not content and visible_words(tree) - words(body)):
             errors.append(f"{md_rel}: empty")
-        elif (re.match(r"\s*<(!doctype|html|head|body)\b", body, re.I)
-              or (not is_authored(site, path, md_rel, authored) and HTML_TAG.search(prose(body)))):
+        elif HTML_TAG.search(prose(body)):
             errors.append(f"{md_rel}: is HTML, not Markdown")
         else:
             want = visible_words(tree)
             if want and len(want & words(body)) / len(want) < 0.8:
                 errors.append(f"{md_rel}: does not correspond to its page")
         page_url = urljoin(base, quote(url))
-        for link in sorted(set(re.findall(r"\]\(([^)\s]+)\)", prose(body)))):
+        for link in sorted(targets(body)):
             if broken(link, page_url):
                 errors.append(f"{md_rel}: broken link {link}")
         if md_rel not in local:
             errors.append(f"llms.txt: {md_rel} is not linked")
+    current = {md_rel for _, md_rel, _, _ in pages(site, excludes)}
+    errors += [f"{p.relative_to(site).as_posix()}: orphaned Markdown, its page no longer exists"
+               for p in stale_markdown(site, base, current)]
     if not count:
         errors.append("no HTML pages found; wrong SITE_DIR?")
 

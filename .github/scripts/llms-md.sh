@@ -17,6 +17,21 @@ exclude=(--exclude 'admin/index.html')
 unpublished=(cl619tdrk04cp3lnv8wrp70jp cl619w2z904hn4mnv8jqa6hvs
   cl619y54m04hs4mnv3n7i2dmk cl619zedh04i04mnv1wqee6b9 cl61a0ky704i64mnv67fignc7)
 
+# Generated Markdown (it ends in a Source line) whose HTML page has gone. Jekyll
+# would render it into a page again, so the check in llms_md.py cannot see it.
+orphaned=0
+while IFS= read -r -d '' file; do
+  [ -f "$file" ] && [ ! -f "${file%.md}.html" ] || continue
+  tail -n 1 "$file" | grep -q "^Source: $base/" || continue
+  if [ "${1:-}" = "--check" ]; then
+    echo "llms-md: $file is orphaned: its page no longer exists" >&2
+    orphaned=1
+  else
+    rm -f -- "$file"
+  fi
+done < <(git ls-files -z --cached --others --exclude-standard '*.md')
+[ "$orphaned" -eq 0 ] || exit 1
+
 authored=()
 while IFS= read -r -d '' file; do
   [ -f "${file%.md}.html" ] || authored+=(--authored "${file%.md}.html")

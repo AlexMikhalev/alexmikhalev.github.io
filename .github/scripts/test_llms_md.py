@@ -180,6 +180,51 @@ class LlmsMdTest(unittest.TestCase):
         for part in ("(Field: Your email)", "Send it", "Claim My Forge"):
             self.assertIn(part, md)
 
+    def test_any_html_tag_fails_whatever_the_provenance(self):
+        self.build()
+        md = self.site / "docs/start.md"
+        good = md.read_text()
+        for tag in ("aside", "details", "canvas", "dialog", "time", "my-widget"):
+            md.write_text(good.replace("# Start", f"# Start\n\n<{tag}>x</{tag}>"))
+            self.assertIn("docs/start.md: is HTML, not Markdown", self.errors(), tag)
+            self.assertIn("docs/start.md: is HTML, not Markdown",
+                          llms_md.check(self.site, BASE, [], authored=["docs/*"])[1], tag)
+
+    def test_llms_sections_hold_only_link_items(self):
+        self.build()
+        llms = self.site / "llms.txt"
+        good = llms.read_text()
+        for line in ("Not a list.", "### Nested", "<div>x</div>"):
+            llms.write_text(good + line + "\n")
+            self.assertTrue(any("not a link item" in e for e in self.errors()), line)
+
+    def test_missing_autolink_target_fails(self):
+        self.write("auto.html", "<html><body><main><h1>Auto</h1>"
+                   '<a href="/gone/"><div>Card without heading</div></a></main></body></html>')
+        self.build()
+        self.assertEqual(self.errors(), ["auto.md: broken link https://example.test/gone/"])
+
+    def test_orphaned_generated_markdown_fails_and_rebuild_removes_it(self):
+        self.build()
+        (self.site / "docs/start.html").unlink()
+        llms = self.site / "llms.txt"
+        llms.write_text("\n".join(x for x in llms.read_text().split("\n") if "start.md" not in x))
+        self.write("NOTES.md", "# Notes\n")
+        self.assertEqual(self.errors(),
+                         ["docs/start.md: orphaned Markdown, its page no longer exists"])
+        self.build()
+        self.assertFalse((self.site / "docs/start.md").exists())
+        self.assertTrue((self.site / "NOTES.md").exists())
+        self.assertEqual(self.errors(), [])
+
+    def test_html_in_shipped_sibling_markdown_fails(self):
+        source = "# Docs\n\nKnowledge graphs for engineers with automata. first item second " \
+                 "item fn main Name Value alpha beta\n"
+        self.write("docs.md", f"<div>\n{source}\n</div>\n")
+        self.build()
+        self.assertIn("<div>", (self.site / "docs.md").read_text())
+        self.assertIn("docs.md: is HTML, not Markdown", self.errors())
+
     def test_new_page_without_markdown_fails(self):
         self.build()
         self.write("new/index.html", PAGE.format(title="New"))
