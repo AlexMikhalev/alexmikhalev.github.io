@@ -1,0 +1,19 @@
+name: Markdown pages
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check Markdown pages and llms.txt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Unit tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Markdown pages and llms.txt are complete and current
+        run: bash .github/scripts/llms-md.sh --check

@@ -1,0 +1,21 @@
+# GitHub Pages builds this repository with Jekyll. `exclude` keeps out files
+# that must not be published.
+
+# Pinned to the values on the live site. Without them Jekyll asks the GitHub API,
+# so the output changes with authentication and rate limits.
+title: alexmikhalev.github.io
+url: https://alexmikhalev.github.io
+baseurl: ""
+
+exclude:
+  # Agent notes, not site content.
+  - AGENTS.md
+  # Committed on 2022-07-25 but never deployed (cl619tdrk... contains `{%s}`,
+  # which Liquid cannot parse, so every build since then failed). Publishing them
+  # is the owner's decision. To publish one, remove it here and from the
+  # `unpublished` list in .github/scripts/llms-md.sh.
+  - cl619tdrk04cp3lnv8wrp70jp.md
+  - cl619w2z904hn4mnv8jqa6hvs.md
+  - cl619y54m04hs4mnv3n7i2dmk.md
+  - cl619zedh04i04mnv1wqee6b9.md
+  - cl61a0ky704i64mnv67fignc7.md
