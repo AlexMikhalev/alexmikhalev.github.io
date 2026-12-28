@@ -1,5 +1,12 @@
 # GitHub Pages builds this repository with Jekyll. `exclude` keeps out files
 # that must not be published.
+
+# Pinned to the values on the live site. Without them Jekyll asks the GitHub API,
+# so the output changes with authentication and rate limits.
+title: alexmikhalev.github.io
+url: https://alexmikhalev.github.io
+baseurl: ""
+
 exclude:
   # Agent notes, not site content.
   - AGENTS.md
