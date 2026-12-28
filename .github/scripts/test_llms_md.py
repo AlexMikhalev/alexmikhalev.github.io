@@ -58,6 +58,7 @@ class LlmsMdTest(unittest.TestCase):
                    '<div hidden><a href="/dl/">Linux download</a></div><table>'
                    '<tr><th>Local</th><td><i class="fa-solid fa-check" aria-hidden="true"></i></td></tr>'
                    "</table></main></body></html>")
+        self.write("dl/index.html", PAGE.format(title="Downloads"))
         self.build()
         md = (self.site / "tabs/index.md").read_text()
         self.assertIn("[Linux download](https://example.test/dl/)", md)
@@ -85,6 +86,88 @@ class LlmsMdTest(unittest.TestCase):
         self.build()
         self.assertEqual((self.site / "llms.txt").read_text(), first)
         self.assertTrue(first.startswith("# Mine\n\n> Curated.\n"))
+
+    def test_links_wrapping_blocks_keep_their_target(self):
+        self.write("cards.html", "<html><body><main><h1>Cards</h1>"
+                   '<a class="card" href="/docs/"><span>core</span><h3>Docs card</h3><p>Read it.</p></a>'
+                   '<a href="/docs/start.html"><div>No heading here</div></a></main></body></html>')
+        self.build()
+        md = (self.site / "cards.md").read_text()
+        self.assertIn("### [Docs card](https://example.test/docs/)", md)
+        self.assertIn("No heading here\n\n<https://example.test/docs/start.html>", md)
+        self.assertEqual(self.errors(), [])
+
+    def test_shipped_sibling_markdown_is_used_and_not_listed_twice(self):
+        source = "# Docs\n\nKnowledge graphs for engineers with automata. first item second " \
+                 "item fn main Name Value alpha beta\n"
+        self.write("docs.md", source)
+        self.write("llms.txt", f"# Mine\n\n> Curated.\n\n## Posts\n\n- [Docs]({BASE}docs.md)\n")
+        self.build()
+        self.assertEqual((self.site / "docs.md").read_text(), source)
+        self.assertFalse((self.site / "docs/index.md").exists())
+        self.assertEqual((self.site / "llms.txt").read_text().count("docs.md"), 1)
+        self.assertEqual(self.errors(), [])
+        (self.site / "docs.md").unlink()
+        self.assertIn("docs/: no Markdown version (docs/index.md)", self.errors())
+
+    def test_adjacent_inline_elements_stay_separate_words(self):
+        self.write("tags.html", "<html><body><main><h1>Tags</h1><div><span>Rust</span>"
+                   '<span>AI</span></div><p><a href="/docs/">One</a><a href="/">Two</a></p>'
+                   "</main></body></html>")
+        self.build()
+        md = (self.site / "tags.md").read_text()
+        self.assertIn("Rust AI", md)
+        self.assertIn("[One](https://example.test/docs/) [Two](https://example.test/)", md)
+
+    def test_llms_without_blockquote_or_section_links_fails(self):
+        self.build()
+        llms = self.site / "llms.txt"
+        good = llms.read_text()
+        llms.write_text(good.replace("> An example.\n", ""))
+        self.assertEqual(self.errors(), ["llms.txt: no blockquote summary after the title"])
+        llms.write_text(good + "\n## Empty\n")
+        self.assertEqual(self.errors(), ["llms.txt: section 'Empty' has no link list"])
+        llms.write_text("# T\n\n> S.\n\n" + "- [Docs](docs/index.md)\n## X\n- [Home](index.md)\n")
+        self.assertIn("llms.txt: docs/index.md is not linked", self.errors())
+
+    def test_html_fragments_fail_but_code_and_literal_brackets_pass(self):
+        self.write("tags.html", "<html><body><main><h1>Tags</h1><p>Use &lt;div&gt; and "
+                   "<code>&lt;span&gt;</code> here.</p><pre>&lt;p&gt;x&lt;/p&gt;</pre></main></body></html>")
+        self.build()
+        self.assertEqual(self.errors(), [])
+        md = self.site / "tags.md"
+        md.write_text(md.read_text() + "\n<div>Tags use and here</div>\n")
+        self.assertEqual(self.errors(), ["tags.md: is HTML, not Markdown"])
+
+    def test_empty_blockquote_and_other_block_tags_fail(self):
+        self.build()
+        llms = self.site / "llms.txt"
+        good = llms.read_text()
+        llms.write_text(good.replace("> An example.", ">"))
+        self.assertEqual(self.errors(), ["llms.txt: no blockquote summary after the title"])
+        llms.write_text(good)
+        md = self.site / "docs/start.md"
+        body = md.read_text()
+        for tag in ("aside", "dl", "figure", "details"):
+            md.write_text(f"{body}\n<{tag}>x</{tag}>\n")
+            self.assertEqual(self.errors(), ["docs/start.md: is HTML, not Markdown"], tag)
+
+    def test_broken_link_inside_markdown_fails(self):
+        self.write("shot.html", '<html><body><main><h1>Shot</h1><img src="/a.png" alt="shot">'
+                   '<a href="/docs">ok</a><a href="/api/x">api</a></main></body></html>')
+        self.build()
+        self.assertEqual(llms_md.check(self.site, BASE, [], external=["api/*"])[1],
+                         ["shot.md: broken link https://example.test/a.png"])
+        self.write("a.png", "x")
+        self.assertEqual(llms_md.check(self.site, BASE, [], external=["api/*"])[1], [])
+
+    def test_visible_control_text_is_kept(self):
+        self.write("form.html", '<html><body><main><h1>Claim</h1><form><input placeholder="Your email">'
+                   '<input type="submit" value="Send it"><button>Claim My Forge</button></form></main></body></html>')
+        self.build()
+        md = (self.site / "form.md").read_text()
+        for part in ("(Field: Your email)", "Send it", "Claim My Forge"):
+            self.assertIn(part, md)
 
     def test_new_page_without_markdown_fails(self):
         self.build()

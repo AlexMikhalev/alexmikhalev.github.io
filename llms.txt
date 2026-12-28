@@ -8,8 +8,8 @@
 
 - [Authors | Academic website: Engineering, science and technology directly from Notion](https://alexmikhalev.github.io/authors/index.md): Professor of Artificial Intelligence
 - [Categories | Academic website: Engineering, science and technology directly from Notion](https://alexmikhalev.github.io/categories/index.md): Professor of Artificial Intelligence
-- [Metacortex Engineering: Meta needs Brain—Cortex | alexmikhalev.github.io](https://alexmikhalev.github.io/cl6196mf604as3lnvgy67h2aw.md)
-- [Announcing Reference Architecture for AI: Build on Redis with Python | alexmikhalev.github.io](https://alexmikhalev.github.io/cl619q0bo04c43lnvak4peeyq.md)
+- [Metacortex Engineering: Meta needs Brain—Cortex | Dr Alexander Mikhalev](https://alexmikhalev.github.io/cl6196mf604as3lnvgy67h2aw.md)
+- [Announcing Reference Architecture for AI: Build on Redis with Python | Dr Alexander Mikhalev](https://alexmikhalev.github.io/cl619q0bo04c43lnvak4peeyq.md)
 - [Academic website: Engineering, science and technology directly from Notion](https://alexmikhalev.github.io/index.md): Professor of Artificial Intelligence
 - [Posts | Academic website: Engineering, science and technology directly from Notion](https://alexmikhalev.github.io/post/index.md): Professor of Artificial Intelligence
 - [Publications | Academic website: Engineering, science and technology directly from Notion](https://alexmikhalev.github.io/publication/index.md): Professor of Artificial Intelligence

@@ -1,5 +1,7 @@
 # Search
 
+(Field: Search...)
+
 # Academic Template
 
 ## 👋 Welcome to the Academic Template
@@ -104,13 +106,13 @@ Taught electronic engineering and researched semiconductor physics.
 
 #### Neural Networks and Deep Learning
 
-[Coursera](https://www.coursera.org) Oct 2018
+[Coursera](https://www.coursera.org)  Oct 2018
 
 [See certificate](https://www.coursera.org)
 
-#### Blockchain Fundamentals
+#### [Blockchain Fundamentals](https://www.edx.org/professional-certificate/uc-berkeleyx-blockchain-fundamentals)
 
-[edX](https://www.edx.org) Mar 2018
+[edX](https://www.edx.org)  Mar 2018
 
 Formulated informed blockchain models, hypotheses, and use cases.
 
@@ -118,7 +120,7 @@ Formulated informed blockchain models, hypotheses, and use cases.
 
 #### Object-Oriented Programming in R: S3 and R6 Course
 
-[DataCamp](https://www.datacamp.com) Jul 2017 – Dec 2017
+[DataCamp](https://www.datacamp.com)  Jul 2017 – Dec 2017
 
 [See certificate](https://www.datacamp.com)
 
@@ -137,6 +139,14 @@ Quickly discover relevant content by [filtering publications](https://alexmikhal
 # Popular Topics
 
 # Contact
+
+Name  (Field: Name)
+
+Email  (Field: Email)
+
+Message
+
+Send
 
 - [888 888 88 88](tel:888%20888%2088%2088)
 - 450 Serra Mall, Stanford, CA 94305

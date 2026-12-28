@@ -1,5 +1,7 @@
 # Search
 
+(Field: Search...)
+
 # Posts
 
 Published with [Wowchemy](https://wowchemy.com) — the free,  [open source](https://github.com/wowchemy/wowchemy-hugo-modules) website builder that empowers creators.
