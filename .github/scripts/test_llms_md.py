@@ -152,6 +152,17 @@ class LlmsMdTest(unittest.TestCase):
             md.write_text(f"{body}\n<{tag}>x</{tag}>\n")
             self.assertEqual(self.errors(), ["docs/start.md: is HTML, not Markdown"], tag)
 
+    def test_wrapped_or_comment_prefixed_html_and_missing_page_link_fail(self):
+        self.build()
+        md = self.site / "docs/start.md"
+        body = md.read_text()
+        for wrapped in (f"<!-- c -->\n<html>\n{body}", f"<main><p>{body}</p></main>",
+                        f"<article>\n{body}", f"<p>{body}"):
+            md.write_text(wrapped)
+            self.assertEqual(self.errors(), ["docs/start.md: is HTML, not Markdown"], wrapped[:20])
+        md.write_text(f"{body}\n[Gone](missing/index.md)\n")
+        self.assertEqual(self.errors(), ["docs/start.md: broken link missing/index.md"])
+
     def test_broken_link_inside_markdown_fails(self):
         self.write("shot.html", '<html><body><main><h1>Shot</h1><img src="/a.png" alt="shot">'
                    '<a href="/docs">ok</a><a href="/api/x">api</a></main></body></html>')
